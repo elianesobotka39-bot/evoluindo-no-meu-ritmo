@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#01434F">
+<title>Evoluindo no meu ritmo</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f3eb;color:#01434F;font-family:Arial,sans-serif}
+header{background:#01434F;color:white;padding:25px 18px;border-radius:0 0 24px 24px}
+h1{font-size:25px;margin:10px 0}
+main{padding:16px;max-width:650px;margin:auto}
+button,input,textarea,select{font:inherit}
+button{background:#01434F;color:white;border:0;border-radius:12px;padding:12px;cursor:pointer}
+.gold{background:#DFB920;color:#01434F}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:white;color:#01434F;min-height:90px;text-align:left;border:1px solid #ddd}
+.tile span{display:block;font-size:25px;margin-bottom:8px}
+.card{background:white;border-radius:16px;padding:16px;margin-bottom:14px}
+input:not([type=checkbox]),textarea,select{width:100%;padding:12px;border:1px solid #ccc;border-radius:10px;margin:8px 0}
+input[type=checkbox]{width:21px;height:21px;accent-color:#01434F}
+.task{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #eee}
+.task label{flex:1}
+.done{text-decoration:line-through;opacity:.55}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}
+progress{width:100%;accent-color:#DFB920}
+small{opacity:.8}
+</style>
+</head>
+<body>
+<header>
+<small>MEU ORGANIZADOR PESSOAL</small>
+<h1>Evoluindo no meu ritmo</h1>
+<p id="date"></p>
+<progress id="progress" max="100" value="0"></progress>
+<p id="status"></p>
+</header>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+const today=new Date().toLocaleDateString('sv-SE');
+const key='evoluindo-v1';
+const defaults=[['Acordar','Preparar café','Cuidar dos animais','Tomar café','Organizar a casa','Exercício','Almoçar'],['Estudar','Fazer uma pausa','Trabalhar'],['Jantar','Tempo livre','Ler uma página','Preparar para dormir']];
+let data;
+try{data=JSON.parse(localStorage.getItem(key))}catch(e){}
+data=data||{routine:defaults,days:{},money:[],projects:[],goal:2000};
+if(!data.days[today])data.days[today]={done:{},energy:['','',''],mood:'',water:0,victories:[],focus:''};
+let d=data.days[today],period=0,page='home';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch(e){alert('Não foi possível salvar os registros.')} }
+function val(id){return document.getElementById(id).value}
+function go(p){page=p;render()}
+function update(){save();render()}
+function render(){
+let total=data.routine.flat().length;
+let done=data.routine.reduce((n,a,i)=>n+a.filter((t,j)=>d.done[i+'-'+j]).length,0);
+document.getElementById('date').textContent=new Date().toLocaleDateString('pt-BR',{dateStyle:'full'});
+document.getElementById('progress').value=100*done/Math.max(1,total);
+document.getElementById('status').textContent=done+' de '+total+' tarefas concluídas';
+let h=page==='home'?'':'<button onclick="go(\'home\')">‹ Início</button>';
+if(page==='home'){
+h+='<div class="card"><b>Uma coisa de cada vez.</b><p>Pequenos passos também são progresso.</p></div><div class="grid">';
+let tiles=[['routine','📋','Minha rotina'],['mood','🔋','Humor e energia'],['water','💧','Hidratação'],['money','💰','Finanças'],['projects','🎯','Metas e projetos'],['victories','🏆','Minhas conquistas'],['delay','⏳','Procrastinação'],['focus','🧠','Modo foco'],['history','📅','Meu histórico']];
+tiles.forEach(t=>h+='<button class="tile" onclick="go(\''+t[0]+'\')"><span>'+t[1]+'</span>'+t[2]+'</button>');
+h+='</div>';
+}
+if(page==='routine'||page==='mood'){
+h+='<h2>'+ (page==='routine'?'Minha rotina':'Humor e energia')+'</h2><div class="tabs">';
+['Manhã','Tarde','Noite'].forEach((t,i)=>h+='<button class="'+(period===i?'gold':'')+'" onclick="period='+i+';render()">'+t+'</button>');
+h+='</div><div class="card">Minha bateria<div class="tabs">';
+['Baixa','Média','Alta'].forEach(t=>h+='<button class="'+(d.energy[period]===t?'gold':'')+'" onclick="d.energy[period]=\''+t+'\';update()">'+t+'</button>');
+h+='</div></div>';
+if(page==='routine'){
+data.routine[period].forEach((t,i)=>{
+let k=period+'-'+i;
+h+='<div class="task"><input type="checkbox" '+(d.done[k]?'checked':'')+' onchange="d.done[\''+k+'\']=this.checked;update()"><label class="'+(d.done[k]?'done':'')+'">'+esc(t)+'</label><button onclick="editTask('+i+')">✎</button></div>';
+});
+h+='<input id="task" placeholder="Nova tarefa"><button onclick="addTask()">Adicionar</button>';
+}else{
+h+='<div class="card"><label>Como estou me sentindo?</label><textarea id="mood">'+esc(d.mood)+'</textarea><button onclick="d.mood=val(\'mood\');update()">Salvar</button></div>';
+}}
+if(page==='water'){
+h+='<h2>Hidratação</h2><div class="card"><h1>'+d.water+' ml</h1><p>Meta: '+data.goal+' ml</p><progress max="'+data.goal+'" value="'+d.water+'"></progress><div class="tabs"><button onclick="d.water+=200;update()">+200 ml</button><button onclick="d.water+=500;update()">+500 ml</button><button onclick="d.water=Math.max(0,d.water-200);update()">−200 ml</button></div><input id="goal" type="number" value="'+data.goal+'"><button onclick="if(+val(\'goal\')>0){data.goal=+val(\'goal\');update()}">Salvar meta</button></div>';
+}
+if(page==='money'){
+let balance=data.money.reduce((a,b)=>a+b.value,0);
+h+='<h2>Finanças</h2><div class="card"><small>Saldo</small><h1>R$ '+balance.toFixed(2)+'</h1></div><input id="desc" placeholder="Descrição"><input id="amount" type="number" placeholder="Valor"><select id="kind"><option value="1">Receita</option><option value="-1">Despesa</option></select><button onclick="addMoney()">Registrar</button>';
+data.money.forEach((m,i)=>h+='<div class="card">'+esc(m.name)+' — R$ '+m.value.toFixed(2)+' <button onclick="data.money.splice('+i+',1);update()">Excluir</button></div>');
+}
+if(page==='projects'){
+h+='<h2>Metas e projetos</h2>';
+data.projects.forEach((p,i)=>h+='<div class="card">'+esc(p.name)+'<p>'+p.progress+'%</p><input type="range" min="0" max="100" value="'+p.progress+'" onchange="data.projects['+i+'].progress=+this.value;update()"></div>');
+h+='<input id="project" placeholder="Nova meta"><button onclick="if(val(\'project\').trim()){data.projects.push({name:val(\'project\'),progress:0});update()}">Adicionar</button>';
+}
+if(page==='victories'){
+h+='<h2>Minhas conquistas</h2><textarea id="victory" placeholder="O que consegui fazer hoje?"></textarea><button onclick="if(val(\'victory\').trim()){d.victories.push(val(\'victory\'));update()}">Registrar</button>';
+d.victories.forEach(t=>h+='<div class="card">🏆 '+esc(t)+'</div>');
+}
+if(page==='delay'){
+h+='<h2>Vencer a procrastinação</h2><div class="card">Não preciso terminar tudo. Só começar.</div><input placeholder="O que estou adiando?"><select><option>O que está me impedindo?</option><option>Falta de energia</option><option>Distrações</option><option>Não sei por onde começar</option><option>Falta de motivação</option></select><input id="step" placeholder="Meu menor primeiro passo"><button onclick="d.focus=val(\'step\');save();go(\'focus\')">Começar</button>';
+}
+if(page==='focus'){
+h+='<h2>Modo foco</h2><div class="card"><p>Uma única tarefa. Experimente começar por cinco minutos.</p><input id="focus" value="'+esc(d.focus)+'" placeholder="Minha prioridade"><button onclick="d.focus=val(\'focus\');update()">Definir foco</button><p><b>'+esc(d.focus)+'</b></p><button class="gold" onclick="if(d.focus){d.victories.push(d.focus);d.focus=\'\';update()}">Concluí!</button></div>';
+}
+if(page==='history'){
+h+='<h2>Meu histórico</h2>';
+Object.keys(data.days).sort().reverse().forEach(date=>{
+let day=data.days[date];
+h+='<div class="card"><b>'+esc(date)+'</b><p>Tarefas concluídas: '+Object.values(day.done).filter(Boolean).length+'</p><p>Energia: '+esc(day.energy.join(' / '))+'</p><p>Água: '+day.water+' ml</p><p>'+esc(day.mood)+'</p><p>'+esc(day.victories.join(' • '))+'</p></div>';
+});
+}
+app.innerHTML=h;
+}
+function addTask(){let t=val('task').trim();if(t){data.routine[period].push(t);update()}}
+function editTask(i){let t=prompt('Editar tarefa',data.routine[period][i]);if(t&&t.trim()){data.routine[period][i]=t.trim();update()}}
+function addMoney(){let n=val('desc').trim(),v=Number(val('amount'));if(n&&v>0){data.money.push({name:n,value:v*Number(val('kind'))});update()}}
+save();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
